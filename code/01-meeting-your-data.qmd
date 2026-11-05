@@ -1,0 +1,253 @@
+---
+title: 01-meeting-your-data
+---
+https://bayesian-thinking.andrewmarritt.ch/chapters/01-meeting-your-data.html
+
+# Set up 
+```{r - set up}
+library(tidyverse)
+library(peopleanalyticsdata)
+library(skimr)
+
+theme_set(theme_minimal(base_size = 13))
+
+data("salespeople", package = "peopleanalyticsdata")
+data("employee_survey", package = "peopleanalyticsdata")
+```
+
+```{r}
+#quick summary of raw data
+glimpse(salespeople)
+
+glimpse(employee_survey)
+```
+
+```{r}
+#descriptive stats
+skim(salespeople)
+
+skim(employee_survey)
+```
+
+
+```{r}
+# summarise
+salespeople |>
+  summarise(
+    mean_sales = mean(sales, na.rm = TRUE),
+    median_sales = median(sales, na.rm = TRUE),
+    sd_sales = sd(sales, na.rm = TRUE)
+  )
+```
+
+
+```{r}
+#plot
+ggplot(salespeople, aes(x = sales)) +
+  geom_histogram(bins = 30, fill = "#122a52", alpha = 0.45, colour = "white") +
+  geom_vline(
+    xintercept = mean(salespeople$sales, na.rm = TRUE),
+    colour = "#8a5a00",
+    linewidth = 1
+  ) +
+  geom_vline(
+    xintercept = median(salespeople$sales, na.rm = TRUE),
+    colour = "#8a5a00",
+    linewidth = 1,
+    linetype = "dashed"
+  ) +
+  labs(
+    title = "Distribution of sales",
+    subtitle = "Solid line = mean, dashed line = median",
+    x = "Sales (thousands of dollars)",
+    y = "Number of salespeople"
+  )
+```
+
+
+```{r}
+#spread
+salespeople |>
+  summarise(
+    sd = sd(sales, na.rm = TRUE),
+    q25 = quantile(sales, probs = 0.25, na.rm = TRUE),
+    q75 = quantile(sales, probs = 0.75, na.rm = TRUE),
+    iqr = IQR(sales, na.rm = TRUE)
+  )
+```
+
+
+```{r}
+#box plot
+ggplot(salespeople, aes(y = sales)) +
+  geom_boxplot(fill = "#122a52", alpha = 0.8) +
+  labs(
+    title = "Sales — boxplot",
+    y = "Sales (thousands of dollars)",
+    x = NULL
+  ) +
+  theme(axis.text.x = element_blank())
+```
+
+```{r}
+#in this case sales team is n rows
+n_sales_team <- nrow(salespeople)
+
+ggplot(salespeople, aes(x = "", y = sales)) +
+  geom_violin(fill = "#122a52", alpha = 0.30, colour = "#122a52") +
+  geom_boxplot(width = 0.12, fill = "white", outlier.shape = NA) +
+  labs(
+    title = "Sales — violin plot with boxplot inside",
+    subtitle = "The shape shows where salespeople actually pile up",
+    y = "Sales (thousands of dollars)",
+    x = NULL,
+    caption = paste0("Sales team (n = ", n_sales_team, ")")
+  )
+```
+
+```{r}
+salespeople |>
+  count(performance) |>
+  mutate(proportion = round(n / sum(n), 3))
+
+```
+
+
+```{r}
+salespeople |>
+  count(performance) |>
+  ggplot(aes(x = factor(performance), y = n)) +
+  geom_col(fill = "#122a52") +
+  labs(
+    title = "Performance ratings across the sales team",
+    x = "Performance rating (1 = lowest, 4 = highest)",
+    y = "Number of salespeople"
+  )
+```
+
+```{r}
+salespeople |>
+  count(promoted) |>
+  mutate(proportion = n / sum(n, na.rm = TRUE)) |>
+  ggplot(aes(x = 1, group = factor(promoted), fill = factor(promoted), y = n)) +
+  geom_bar(stat = "identity", position = "stack") +
+  scale_fill_discrete(
+    name = "Promotion status",
+    labels = c(
+      "0" = "Not promoted",
+      "1" = "Promoted"
+    )
+  ) +
+  geom_text(
+    aes(
+      label = paste0(
+        round(proportion * 100),
+        "%",
+        "\n",
+        "(n=",
+        n,
+        ")"
+      )
+    ),
+    position = position_stack(vjust = 0.5)
+  ) +
+  labs(
+    title = "Promotions across the sales team",
+    y = "Number of salespeople"
+  ) +
+  theme(
+    axis.title.x = element_blank(),
+    axis.text.x = element_blank()
+  )
+```
+
+```{r}
+employee_survey |>
+  summarise(
+    mean_happiness = mean(Happiness, na.rm = TRUE),
+    median_happiness = median(Happiness, na.rm = TRUE),
+    sd_happiness = sd(Happiness, na.rm = TRUE)
+  )
+```
+
+
+```{r}
+ggplot(employee_survey, aes(x = factor(Happiness))) +
+  geom_bar(fill = "#122a52") +
+  labs(
+    title = "Overall happiness (1–4)",
+    x = "Happiness rating",
+    y = "Number of responses"
+  )
+```
+
+```{r}
+salespeople |>
+  group_by(promoted) |>
+  summarise(
+    mean_sales = mean(sales, na.rm = TRUE),
+    median_sales = median(sales, na.rm = TRUE),
+    n = n()
+  )
+
+```
+
+
+```{r}
+ggplot(
+  salespeople,
+  aes(x = factor(promoted), y = sales, fill = factor(promoted))
+) +
+  geom_boxplot(alpha = 0.85, show.legend = FALSE) +
+  scale_fill_manual(values = c("#122a52", "#3d68a8")) +
+  labs(
+    title = "Sales by promotion outcome",
+    subtitle = "Promoted salespeople sell more — but is that the whole story?",
+    x = "Promoted (1 = yes, 0 = no)",
+    y = "Sales (thousands of dollars)"
+  )
+```
+
+```{r}
+salespeople |>
+  group_by(performance) |>
+  summarise(
+    n = n(),
+    promotion_rate = mean(promoted, na.rm = TRUE)
+  )
+
+```
+
+```{r}
+salespeople |>
+  group_by(performance) |>
+  summarise(promotion_rate = mean(promoted, na.rm = TRUE)) |>
+  ggplot(aes(x = factor(performance), y = promotion_rate)) +
+  geom_col(fill = "#122a52") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Promotion rate by performance rating",
+    x = "Performance rating",
+    y = "Promotion rate"
+  )
+```
+
+```{r}
+colSums(is.na(salespeople))
+
+```
+
+# Overall summary
+
+- pretty confident with EDA, tidyverse, ggplot etc. already
+- Understanding what people are asking for and how humans tend not to be good at this was useful. E.g., the final quote: 
+
+```
+"In my experience, when someone asks for historical data, they very rarely care about the past. Attrition last year is over; nobody can do anything about it. They want to look at the past because they are trying to work out what is going to happen next — and whether they should do something about it.
+
+The request is descriptive. The question underneath it is predictive. And we hand over the description and let them do the hard part in their heads."
+```
+
+
+
+
